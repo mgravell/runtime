@@ -8,6 +8,15 @@ namespace System.Threading;
 
 internal sealed partial class LowLevelLifoSemaphore
 {
+    // The spin checks for a signal after each backoff step, so the step bounds how long a signal waits for a spinner
+    // to see it. Steps grow to 8-15 units (~0.3-0.5 us) rather than Backoff's own cap of 64-127 (~2-4 us), which
+    // adds microseconds to every hand-off a spinner catches, the whole latency of a request-response exchange.
+    private const uint SpinPollBackoffAttempts = 4;
+
+    // Past the initial iterations, the spin yields once per this many steps: about every 64-120 units, as often as
+    // when each step was that long.
+    private const uint SpinYieldInterval = 8;
+
     private bool WaitSlow(int timeoutMs, out int claimCapStep)
     {
         claimCapStep = 0;
@@ -30,7 +39,7 @@ internal sealed partial class LowLevelLifoSemaphore
                 uint iteration = 0;
                 while (true)
                 {
-                    Backoff.Exponential(iteration++);
+                    Backoff.Exponential(Math.Min(iteration++, SpinPollBackoffAttempts));
 
                     Counts counts = _separated._counts;
                     if (counts.SignalCount != 0)
@@ -53,7 +62,10 @@ internal sealed partial class LowLevelLifoSemaphore
                             break;
                         }
 
-                        Thread.UninterruptibleSleep0();
+                        if (iteration % SpinYieldInterval == 0)
+                        {
+                            Thread.UninterruptibleSleep0();
+                        }
                     }
                 }
             }

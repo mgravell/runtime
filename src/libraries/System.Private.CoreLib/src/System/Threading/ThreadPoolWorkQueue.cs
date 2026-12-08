@@ -898,6 +898,32 @@ namespace System.Threading
             ShouldStop = 2, // this thread stopped working early.
         }
 
+        // Whether any queue may hold an item; true where a queue cannot be checked cheaply.
+        private bool MayHaveWork()
+        {
+            if (!highPriorityWorkItems.IsEmpty || !workItems.IsEmpty || s_assignableWorkItemQueueCount > 0)
+            {
+                return true;
+            }
+
+#if CORECLR
+            if (s_prioritizationExperiment && !lowPriorityWorkItems.IsEmpty)
+            {
+                return true;
+            }
+#endif
+
+            foreach (WorkStealingQueue queue in WorkStealingQueueList.Queues)
+            {
+                if (queue.CanSteal)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         /// <summary>
         /// Dispatches work items to this thread.
         /// </summary>
@@ -938,7 +964,13 @@ namespace System.Threading
             // In a worst case the current workitem will indirectly depend on progress of other
             // items and that would lead to a deadlock if no one else checks the queue.
             // We must ensure at least one more worker is coming if the queue is not empty.
-            ThreadPool.EnsureWorkerRequested();
+            // An item queued after this check asks for a worker itself, since this thread already took the
+            // outstanding request; so an empty queue here needs no other worker, and inviting one only has it
+            // find nothing.
+            if (workQueue.MayHaveWork())
+            {
+                ThreadPool.EnsureWorkerRequested();
+            }
 
             //
             // After this point, this method is no longer responsible for ensuring thread requests except for missed steals

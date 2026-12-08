@@ -52,7 +52,12 @@ namespace System.Threading
         private const int MinSpinLimitUsec = 4;
         private const int MinSpinLimitScaled = MinSpinLimitUsec << UsecScaleShift;
         private const int SpinLowerLimitWakeShift = 2;
-        private const int SpinUpperLimitWakeFactor = 4;
+        // The spin's ceiling as a multiple of the estimated wake latency W. W measures only the woken thread's delay;
+        // parking also costs the waking thread its wake call, and both threads a context switch and a cold cache, so
+        // spinning pays until well past W. On request-response loads a ceiling of a few W ends spins just before the next
+        // arrival and leaves the workers parking on every request, while 16 W catches those arrivals and still parks
+        // before gaps of 50 us or more.
+        private const int SpinUpperLimitWakeFactor = 16;
         private const int DynamicSpinLimitStepShift = 4;
 
         // The first iterations of a spin busy-wait without reading the clock or yielding: with exponential backoff,
