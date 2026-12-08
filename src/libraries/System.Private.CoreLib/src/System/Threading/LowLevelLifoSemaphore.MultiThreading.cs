@@ -10,7 +10,6 @@ internal sealed partial class LowLevelLifoSemaphore
 {
     private bool WaitSlow(int timeoutMs, out int claimCapStep)
     {
-        RuntimeFeature.ThrowIfBlockingIsNotSupported(timeoutMs);
         claimCapStep = 0;
 
         int spinLimitScaled = Environment.IsSingleProcessor ? 0 : SpinLimitScaled();
