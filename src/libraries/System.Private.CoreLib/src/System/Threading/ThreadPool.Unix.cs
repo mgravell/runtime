@@ -69,6 +69,12 @@ namespace System.Threading
         internal static bool NotifyWorkItemComplete(ThreadInt64PersistentCounter.ThreadLocalNode threadLocalCompletionCountNode, int currentTimeMs) =>
             PortableThreadPool.ThreadPoolInstance.NotifyWorkItemComplete(threadLocalCompletionCountNode, currentTimeMs);
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void NotifyExternalWorkItemQueued()
+        {
+            PortableThreadPool.ThreadPoolInstance.NotifyExternalWorkItemQueued();
+        }
+
         /// <summary>
         /// This method is called to request a new thread pool worker to handle pending work.
         /// </summary>
@@ -82,6 +88,7 @@ namespace System.Threading
             PortableThreadPool.ThreadPoolInstance.ReportThreadStatus(isWorking);
         }
 
+#if FEATURE_MULTITHREADING
         internal static RegisteredWaitHandle RegisterWaitForSingleObject(
              WaitHandle waitObject,
              WaitOrTimerCallback callBack,
@@ -90,9 +97,9 @@ namespace System.Threading
              bool executeOnlyOnce,
              bool flowExecutionContext)
         {
-            RuntimeFeature.ThrowIfMultithreadingIsNotSupported();
             return PortableThreadPool.RegisterWaitForSingleObject(waitObject, callBack, state, millisecondsTimeOutInterval, executeOnlyOnce, flowExecutionContext);
         }
+#endif
 
         [CLSCompliant(false)]
         [SupportedOSPlatform("windows")]
